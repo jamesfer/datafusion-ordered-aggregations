@@ -1,8 +1,16 @@
 # DataFusion Ordered Aggregations Test Cases
 
+Contains a few test cases to evaluate the incremental/streaming aggregation capabilities of 
+DataFusion. Most simple cases succeed, and for the ones that fail, it is mostly due to a few small
+bugs such as a missing optimiser rule, or an exec plan failing to report the correct ordering:
+
+- `SortExec` is sometimes pipeline blocking when it doesn't need to be https://github.com/apache/datafusion/issues/16899
+- `PiecewiseMergeJoinExec` doesn't report that it maintains ordering ([code](https://github.com/apache/datafusion/blob/main/datafusion/physical-plan/src/joins/piecewise_merge_join/exec.rs#L446-L448))
+- Unnecessary blocking `SortExec` inserted before `BoundedWindowAggregation`
+
 ## Timeseries aggregation
 
-✅ Aggregates incrementally.
+✅ Aggregates incrementally
 
 The group by can be streamed because the input is ordered by timestamp
 
@@ -19,7 +27,7 @@ Data ordered by timestamp
 
 ## timeseries_aggregation_by_city
 
-✅ Aggregates incrementally.
+✅ Aggregates incrementally
 
 The group by can be streamed because the input is ordered by at least one of the group by columns.
 The aggregation will buffer aggregate state in memory until the next timestamp is reached, when
@@ -40,7 +48,7 @@ Data ordered by timestamp
 
 ## timeseries_aggregation_by_city_with_order
 
-❌ Pipeline blocking due to a missing optimisation.
+❌ Pipeline blocking due to a missing optimisation
 
 While this should be theoretically possible to execute in a streaming manner, it seems that the
 `SortExec` operator is pipeline blocking, even when the input is partially sorted.
@@ -61,7 +69,7 @@ Data ordered by timestamp
 
 ## timeseries_aggregation_by_truncated_timestamp
 
-❌ Pipeline blocking.
+❌ Pipeline blocking
 
 This plan cannot stream the aggregation, because the ordering of the timestamp is lost in the
 projection. Even though the truncated timestamp is guaranteed to have the same ordering as the 
@@ -84,7 +92,7 @@ Data ordered by timestamp
 
 ## timeseries_aggregation_by_timestamp_bucket
 
-✅ Aggregates incrementally.
+✅ Aggregates incrementally
 
 This is a variation of the above query, but using a timestamp bucket column which has been 
 precomputed in the input data, and the table provider reports that it is ordered.
@@ -104,7 +112,7 @@ Data ordered by timestamp
 
 ## timeseries_aggregation_by_timestamp_bucket_order_by_city
 
-❌ Pipeline blocking due to a missing optimisation.
+❌ Pipeline blocking due to a missing optimisation
 
 Fails for the same reason as the other query ordered by city
 
@@ -123,7 +131,7 @@ Data ordered by timestamp
 
 ## id_aggregation_by_bucket
 
-✅ Aggregates incrementally.
+✅ Aggregates incrementally
 
 Similar to the first query, since the data is partially sorted by the group by columns this 
 succeeds.
@@ -142,7 +150,7 @@ Data ordered by id_bucket, and partially by id
 
 ## id_aggregation_by_bucket_with_order_by
 
-✅ Aggregates incrementally.
+✅ Aggregates incrementally
 
 Similar to the second query, however, since the requested order matches the ordering of the data,
 the planner recognises it can eliminate the sort exec.
@@ -163,7 +171,7 @@ Data ordered by id_bucket, and partially by id
 
 ## multi_layer_id_aggregation
 
-✅ Aggregates incrementally.
+✅ Aggregates incrementally
 
 This query simulates a multi-layer aggregation that first needs to calculate a value per entity id,
 and then combines the results per entity into some global aggregation. To do this incrementally, it
@@ -211,7 +219,7 @@ Data ordered by id_bucket, and partially by id
 
 ## time_ordered_global_aggregation
 
-❌ Pipeline blocking due to a missing optimisation.
+❌ Pipeline blocking due to a missing optimisation
 
 This query represents a non-timeseries aggregation on timeseries data. For example, calculating the
 count of each key in log events. An ideal incremental aggregation would be able to calculate a 
@@ -282,7 +290,7 @@ Data ordered by timestamp
 
 ## time_ordered_aggregation_plus_top_k
 
-❌ Pipeline blocking due to a missing optimisation.
+❌ Pipeline blocking due to a missing optimisation
 
 This query is the same as the previous one, but adds a top-k reduction to each generation of 
 results.
